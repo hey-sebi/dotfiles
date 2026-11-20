@@ -110,31 +110,39 @@ else
 end
 
 -- TMUX-like tab/status bar
-wezterm.on("update-right-status", function(window, _)
-	local SOLID_LEFT_ARROW = ""
-	local ARROW_FOREGROUND = { Foreground = { Color = "#c6a0f6" } }
-	local prefix = ""
+wezterm.on("update-status", function(window, _)
+	local elements = {}
+	local workspace = window:active_workspace()
+	local has_workspace = workspace ~= nil and workspace ~= "" and workspace ~= "default"
 
-	if window:leader_is_active() then
-		-- whitespace + icon
-		-- hex keys for some icons:
-		--  nerd face (0x1f916)
-		--  robot (0x1f30a)
-		prefix = " " .. utf8.char(0x1f913)
-		-- arrow in color of the tab
-		SOLID_LEFT_ARROW = utf8.char(0xe0b2)
+	if has_workspace then
+		table.insert(elements, { Background = { Color = "#89b4fa" } })
+		table.insert(elements, { Foreground = { Color = "#1e2030" } })
+		table.insert(elements, { Attribute = { Intensity = "Bold" } })
+		table.insert(elements, { Text = " " .. workspace .. " " })
+		table.insert(elements, "ResetAttributes")
+
+		if not window:leader_is_active() then
+			table.insert(elements, { Background = { Color = "#1e2030" } })
+			table.insert(elements, { Foreground = { Color = "#89b4fa" } })
+			table.insert(elements, { Text = utf8.char(0xe0b0) .. " " })
+		end
 	end
 
-	if window:active_tab():tab_id() ~= 1 then
-		ARROW_FOREGROUND = { Foreground = { Color = active_tab_bg_color } }
-	end -- arrow color based on if tab is first pane
+	if window:leader_is_active() then
+		local arrow_fg = "#c6a0f6"
+		if window:active_tab():tab_id() ~= 1 then
+			arrow_fg = active_tab_bg_color
+		end
 
-	window:set_left_status(wezterm.format({
-		{ Background = { Color = "#b7bdf8" } },
-		{ Text = prefix },
-		ARROW_FOREGROUND,
-		{ Text = SOLID_LEFT_ARROW },
-	}))
+		table.insert(elements, { Background = { Color = "#b7bdf8" } })
+		table.insert(elements, { Foreground = { Color = "#1e2030" } })
+		table.insert(elements, { Text = " " .. utf8.char(0x1f913) })
+		table.insert(elements, { Foreground = { Color = arrow_fg } })
+		table.insert(elements, { Text = utf8.char(0xe0b2) })
+	end
+
+	window:set_left_status(wezterm.format(elements))
 end)
 
 -- TMUX-like key bindings
