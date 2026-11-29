@@ -1,4 +1,4 @@
-# mute beep
+﻿# mute beep
 Set-PSReadLineOption -BellStyle None
 # bash like powershell completion
 Set-PSReadlineKeyHandler -Key Tab -Function Complete
@@ -88,4 +88,92 @@ function vsdev {
     } else {
         Write-Error "Could not find Microsoft.VisualStudio.DevShell.dll at $dllPath"
     }
-}
+}
+
+# Show git status summary of all repositories in ~/dev/work
+function ws {
+    Get-ChildItem -Directory "$HOME\dev\work" |
+        Where-Object { Test-Path (Join-Path $_.FullName ".git") } |
+        ForEach-Object -Parallel {
+            $p = $_.FullName
+            $branch = git -C $p branch --show-current 2>$null
+            if (-not $branch) { $branch = "(detached: $(git -C $p rev-parse --short HEAD 2>$null))" }
+            $dirty  = (git -C $p status --porcelain -uno --ignore-submodules=dirty 2>$null | Measure-Object).Count
+            $ab     = git -C $p rev-list --left-right --count "@{u}...HEAD" 2>$null
+            $sync   = if ($ab) { $x = $ab -split '\s+'; "↓$($x[0]) ↑$($x[1])" } else { "no-upstream" }
+            [PSCustomObject]@{
+                Folder  = $_.Name
+                Branch  = $branch
+                Dirty   = $dirty
+                Sync    = $sync
+                Updated = $_.LastWriteTime.ToString("yyyy-MM-dd")
+            }
+        } -ThrottleLimit 8 |
+        Sort-Object Folder |
+        Format-Table -AutoSize
+}
+
+# Clone a new ticket workspace in ~/dev/work using a reference repo in ~/dev/work/_refs
+function new-ticket {
+    [CmdletBinding()]
+    param (
+        [Parameter(Mandatory, Position = 0)]
+        [ArgumentCompleter({
+            param($cmd, $param, $wordToComplete)
+            $refsDir = "$HOME\dev\work\_refs"
+            if (Test-Path $refsDir) {
+                Get-ChildItem -Directory $refsDir |
+                    Where-Object { $_.Name -like "$wordToComplete*" } |
+                    ForEach-Object { $_.Name }
+            }
+        })]
+        [string]$Repo,
+
+        [Parameter(Mandatory, Position = 1)]
+        [string]$Ticket,
+
+        [Parameter(Position = 2)]
+        [string]$BaseBranch,
+
+        [string]$Name
+    )
+
+    $refPath = Join-Path "$HOME\dev\work\_refs" $Repo
+    if (-not (Test-Path (Join-Path $refPath ".git"))) {
+        Write-Error "Reference repo not found at '$refPath'. Available in '$HOME\dev\_refs':"
+        if (Test-Path "$HOME\dev\work\_refs") {
+            Get-ChildItem -Directory "$HOME\dev\work\_refs" | ForEach-Object { Write-Host "  - $($_.Name)" }
+        }
+        return
+    }
+
+    $folderName = if ($Name) { $Name } else { "${Repo}_${Ticket}" }
+    $targetPath = Join-Path "$HOME\dev\work" $folderName
+    if (Test-Path $targetPath) {
+        Write-Error "Target directory already exists: '$targetPath'"
+        return
+    }
+
+    $remoteUrl = git -C $refPath remote get-url origin 2>$null
+    if (-not $remoteUrl) {
+        Write-Error "Could not determine 'origin' remote URL from '$refPath'."
+        return
+    }
+
+    $cloneArgs = @("clone", "--recurse-submodules", "--reference-if-able", $refPath)
+    if ($BaseBranch) {
+        $cloneArgs += @("-b", $BaseBranch)
+    }
+    $cloneArgs += @($remoteUrl, $targetPath)
+
+    Write-Host "Cloning '$Repo' -> '$targetPath' (using reference '$refPath')..." -ForegroundColor Cyan
+    & git @cloneArgs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "git clone failed with exit code $LASTEXITCODE."
+        return
+    }
+
+    Set-Location $targetPath
+    Write-Host "Ready in $targetPath" -ForegroundColor Green
+}
+
