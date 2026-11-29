@@ -48,6 +48,18 @@ function M.get_zoxide_choices()
 	return choices
 end
 
+---Returns active multiplexer workspaces formatted for InputSelector.
+---@param active_workspace string|nil
+---@return table<{label: string, id: string}>
+function M.get_active_workspace_choices(active_workspace)
+	local choices = {}
+	for _, name in ipairs(mux.get_workspace_names()) do
+		local label = name == active_workspace and (name .. " (active)") or name
+		table.insert(choices, { label = label, id = name })
+	end
+	return choices
+end
+
 ---Verifies whether a given workspace is currently active in the multiplexer.
 ---@param workspace_name string
 ---@return boolean
@@ -125,7 +137,22 @@ function M.apply_to_config(config)
 		{
 			key = "w",
 			mods = "LEADER",
-			action = wezterm.action.ShowLauncherArgs({ flags = "WORKSPACES" }),
+			action = wezterm.action_callback(function(window, pane)
+				window:perform_action(
+					wezterm.action.InputSelector({
+						title = "Switch Workspace (active)",
+						fuzzy = true,
+						fuzzy_description = "Search active workspace: ",
+						choices = M.get_active_workspace_choices(window:active_workspace()),
+						action = wezterm.action_callback(function(_, _, id, _)
+							if id then
+								mux.set_active_workspace(id)
+							end
+						end),
+					}),
+					pane
+				)
+			end),
 		},
 
 		-- Switch to previous / next active workspace (Leader + [ / ])
