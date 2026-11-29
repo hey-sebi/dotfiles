@@ -6,8 +6,6 @@ config.automatically_reload_config = true
 
 -- Explicitly enable clipboard access from remote sessions via OSC 52
 config.term = "xterm-256color"
--- Allow TUI apps (like Neovim) to receive modified keys such as Shift+Enter
-config.enable_kitty_keyboard = true
 
 -- looks
 config.color_scheme = "catppuccin-mocha"
@@ -154,6 +152,13 @@ config.leader = {
 	timeout_milliseconds = 2000,
 }
 config.keys = {
+	-- Send CSI-u sequence for Shift+Enter so TUI apps (like Neovim) can distinguish it
+	-- without enabling enable_kitty_keyboard (which breaks Shift+letter on Windows)
+	{
+		mods = "SHIFT",
+		key = "Enter",
+		action = wezterm.action.SendString("\x1b[13;2u"),
+	},
 	{
 		mods = "LEADER",
 		key = "c",
