@@ -6,6 +6,8 @@ config.automatically_reload_config = true
 
 -- Explicitly enable clipboard access from remote sessions via OSC 52
 config.term = "xterm-256color"
+-- Allow TUI apps (like Neovim) to receive modified keys such as Shift+Enter
+config.enable_kitty_keyboard = true
 
 -- looks
 config.color_scheme = "catppuccin-mocha"
