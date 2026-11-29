@@ -153,6 +153,11 @@ $Items = @(
     Name    = 'Shell aliases'
     RepoRel = 'shell\.shell-aliases.sh'
     Dest    = Join-Path $HOME '.shell-aliases.sh'
+  },
+  @{
+    Name    = 'AutoHotkey window management & hotkeys'
+    RepoRel = 'ahk\window-management.ahk'
+    Dest    = Join-Path $HOME 'Documents\AutoHotkey\AutoHotkey.ahk'
   }
 )
 
