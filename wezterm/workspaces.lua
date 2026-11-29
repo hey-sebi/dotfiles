@@ -60,28 +60,20 @@ function M.workspace_exists(workspace_name)
 	return false
 end
 
----Spawns the standard 3-tab layout topology into a new workspace.
+---Spawns the standard 2-tab layout topology into a new workspace.
 ---@param opts WorkspaceLayoutConfig
 function M.populate_dev_layout(opts)
-	-- Tab 1: Editor
-	local tab1, _, window = mux.spawn_window({
+	-- Tab 1: nvim (inside default shell)
+	local tab1, pane1, window = mux.spawn_window({
 		workspace = opts.workspace,
 		cwd = opts.cwd,
-		args = { "nvim" },
 	})
-	tab1:set_title("Editor")
+	tab1:set_title("nvim")
+	pane1:send_text("nvim\r")
 
 	-- Tab 2: Runner
-	local tab2, pane2, _ = window:spawn_tab({ cwd = opts.cwd })
+	local tab2, _, _ = window:spawn_tab({ cwd = opts.cwd })
 	tab2:set_title("Runner")
-	pane2:send_text("sps\n")
-
-	-- Tab 3: AI Agent
-	local tab3, _, _ = window:spawn_tab({
-		cwd = opts.cwd,
-		-- args = { "agy -c" },
-	})
-	tab3:set_title("Agent")
 
 	tab1:activate()
 end
